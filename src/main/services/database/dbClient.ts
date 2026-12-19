@@ -383,7 +383,9 @@ async function open(c: DbConnection, persist = true): Promise<Driver> {
     if (isLocal(c) && (e.code === 'ECONNREFUSED' || AUTH_ERRORS.includes(e.code ?? ''))) {
       const match = await findInCompose(c).catch(() => undefined)
       if (match) {
-        const fixed = { ...c, port: match.port, user: match.user ?? c.user, password: match.password ?? c.password }
+        // The saved password only goes with its own user
+        const password = match.password ?? (!match.user || match.user === c.user ? c.password : undefined)
+        const fixed = { ...c, port: match.port, user: match.user ?? c.user, password }
         const d = await (c.type === 'mysql' ? mysqlDriver(fixed) : postgresDriver(fixed))
         if (persist && getDbConnection(c.id)) saveDbConnection(fixed)
         return d

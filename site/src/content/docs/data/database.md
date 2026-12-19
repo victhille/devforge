@@ -27,6 +27,7 @@ En modification, un mot de passe laissé vide garde celui enregistré, tant que 
 
 - **Sur un serveur (SSH)** : les conteneurs Docker PostgreSQL / MySQL / MariaDB (identifiants lus dans leur configuration) et les services installés sur le serveur. Ces bases passent par un tunnel SSH. Un conteneur n'est retenu que si le serveur peut le joindre : un port publié, ou une adresse de son réseau privé.
 - **Dans vos projets (.env)** : les bases décrites dans les fichiers `.env` de tes projets. Une base dont l'hôte est celui d'un de tes serveurs passe par lui. Si plusieurs serveurs y sont enregistrés sur des ports différents, DevForge ne devine pas : choisis le bon dans **Se connecter via**.
+- **Dans leurs fichiers Docker Compose** : la base publiée par le projet, même si son image est construite par lui (`boutique/db:local`). Le port est celui du conteneur qui tourne, sinon celui du fichier.
 
 **Ajouter** enregistre une base trouvée. Le bouton *Bases de données du serveur* de la page [SSH](/devforge/servers/ssh/) ouvre directement cette détection.
 
