@@ -45,6 +45,33 @@ export function localComposeProjects(): LocalComposeProject[] {
   return [...byDir.values()].sort((a, b) => a.name.localeCompare(b.name))
 }
 
+/** Compose project → service → port inside → port on this PC */
+export type PublishedPorts = Map<string, Map<string, Map<number, number>>>
+
+/**
+ * Where the running compose containers are really published on this PC: the file may say otherwise
+ * (a variable given only at `up`, a file changed since). One call for every project.
+ */
+export async function publishedPorts(): Promise<PublishedPorts> {
+  const format = '{{.Label "com.docker.compose.project"}}|{{.Label "com.docker.compose.service"}}|{{.Ports}}'
+  const r = await runFile('docker', ['ps', '--filter', 'label=com.docker.compose.project', '--format', format], { timeout: 10_000 })
+  return r.ok ? parsePublished(r.stdout) : new Map()
+}
+
+/** Lines "shop|db|127.0.0.1:5433->5432/tcp, 80/tcp"; a port open on another address only is left out (exported for tests) */
+export function parsePublished(output: string): PublishedPorts {
+  const out: PublishedPorts = new Map()
+  for (const line of output.split('\n')) {
+    const [project, service, ports = ''] = line.trim().split('|')
+    if (!project || !service) continue
+    const services = out.get(project) ?? new Map<string, Map<number, number>>()
+    const map = services.get(service) ?? new Map<number, number>()
+    for (const m of ports.matchAll(/(?:^|[\s,])(?:0\.0\.0\.0|127\.0\.0\.1|\[::1?\]|::1?):(\d+)->(\d+)\/tcp/g)) map.set(Number(m[2]), Number(m[1]))
+    out.set(project, services.set(service, map))
+  }
+  return out
+}
+
 export interface ComposeService {
   image?: string
   ports?: { target: number; published?: string; host_ip?: string }[]

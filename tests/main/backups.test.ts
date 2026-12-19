@@ -84,6 +84,27 @@ describe('backups', () => {
     ])
   })
 
+  it('finds a database whose image is built by the project, and never asks for the values of its variables', () => {
+    const c = bk.parseCandidates(
+      [
+        '/shop-db-1|shop/db:local|volume:shop_pgdata;|5432/tcp |PATH POSTGRES_USER POSTGRES_PASSWORD ',
+        '/shop-sql-1|shop/sql:local||3306/tcp 33060/tcp |MYSQL_DATABASE ',
+        '/shop-api-1|shop/api:local|volume:shop_files;|3000/tcp |POSTGRES_PASSWORD '
+      ].join('\n'),
+      new Set()
+    )
+    expect(c.databases.map(d => [d.container, d.engine])).toEqual([
+      ['shop-db-1', 'postgres'],
+      ['shop-sql-1', 'mariadb']
+    ])
+    expect(c.volumes.map(v => [v.name, v.databaseData])).toEqual([
+      ['shop_files', false],
+      ['shop_pgdata', true]
+    ])
+    expect(bk.CANDIDATES_SCRIPT).toContain('{{index (split . "=") 0}}')
+    expect(bk.CANDIDATES_SCRIPT).not.toContain('json .Config.Env')
+  })
+
   it('validates a plan', () => {
     const base = {
       connectionId: 'v1',
