@@ -4,13 +4,14 @@ import { randomUUID } from 'crypto'
 import type { DbConnection, DetectedDatabase, Project } from '@shared/types'
 import { sameSshAddress } from '@shared/lib/sshAddress'
 import { isPrivateAddress } from '@shared/lib/netAddress'
+import { dbEngineOf, ENGINE_PORT } from '@shared/lib/dbEngine'
 import { findSubProjects } from '../projects/projectScanner'
 import { connectSsh, shQuote, sshRun } from '../ssh/sshClient'
 import { getSshConnectionWithSecret, sshServerFor } from '../ssh/sshStorage'
 import { loadProjects } from '../projects/projectStorage'
 import { parseEnv } from '../envfiles/envFiles'
 import { listDbConnections, saveDbConnection } from './dbStorage'
-import { composeConfig, composeDirFor, localComposeProjects } from '../docker/composeProjects'
+import { composeConfig, composeDirFor, publishedPorts, type PublishedPorts } from '../docker/composeProjects'
 
 type Found = Omit<DetectedDatabase, 'key' | 'exists' | 'hasPassword'> & { password?: string; sshConnectionId?: string }
 
@@ -145,9 +146,6 @@ export function parseRemoteOutput(output: string, serverName: string, sshConnect
     const ips = parts.pop()!
     const portsJson = parts.pop()!
     const envJson = parts.slice(3).join('|')
-    const img = (image ?? '').toLowerCase()
-    const type = /postgres|postgis|timescale|supabase\/postgres/.test(img) ? 'postgres' : /mysql|mariadb|percona/.test(img) ? 'mysql' : null
-    if (!type) continue
     let env: Record<string, string> = {}
     let ports: Ports = {}
     try {
@@ -161,7 +159,13 @@ export function parseRemoteOutput(output: string, serverName: string, sshConnect
       /* no ports */
     }
 
-    const inner = type === 'postgres' ? 5432 : 3306
+    const type = dbEngineOf(
+      image ?? '',
+      Object.keys(ports).map(p => parseInt(p, 10)),
+      Object.keys(env)
+    )
+    if (!type) continue
+    const inner = ENGINE_PORT[type]
     const binding = (ports[`${inner}/tcp`] ?? [])[0]
     let host: string, port: number
     if (binding?.HostPort) {
@@ -295,19 +299,21 @@ export function fromEnv(env: Record<string, string>): Omit<Found, 'name' | 'sour
 
 /**
  * Databases a compose project publishes on this PC, read from the resolved
- * config: the port really used (override files, variables) and the
- * credentials given to the container. More reliable than the app's .env,
+ * config: the port really used (the running container's, else override files
+ * and variables) and the credentials given to the container. More reliable than the app's .env,
  * which often targets the Docker network (`database:5432`).
  */
-async function fromCompose(dir: string, label: string): Promise<Found[]> {
+async function fromCompose(dir: string, label: string, running: PublishedPorts): Promise<Found[]> {
   const config = await composeConfig(dir)
+  if (!config) return []
   const found: Found[] = []
-  for (const [service, s] of Object.entries(config?.services ?? {})) {
-    const img = (s.image ?? '').toLowerCase()
-    const type = /postgres|postgis|timescale/.test(img) ? 'postgres' : /mysql|mariadb|percona/.test(img) ? 'mysql' : null
-    if (!type) continue
-    const inner = type === 'postgres' ? 5432 : 3306
-    const port = Number(s.ports?.find(p => p.target === inner)?.published)
+  const databases = Object.entries(config.services ?? {}).flatMap(([service, s]) => {
+    const type = dbEngineOf(s.image ?? '', s.ports?.map(p => p.target) ?? [], Object.keys(s.environment ?? {}))
+    return type ? [{ service, s, type }] : []
+  })
+  for (const { service, s, type } of databases) {
+    const inner = ENGINE_PORT[type]
+    const port = running.get(config.name)?.get(service)?.get(inner) ?? Number(s.ports?.find(p => p.target === inner)?.published)
     if (!port) continue
     const env = Object.fromEntries(Object.entries(s.environment ?? {}).map(([k, v]) => [k, v ?? '']))
     const user = type === 'postgres' ? env.POSTGRES_USER || 'postgres' : env.MYSQL_USER || env.MARIADB_USER || 'root'
@@ -335,16 +341,23 @@ async function fromCompose(dir: string, label: string): Promise<Found[]> {
 
 /**
  * Same database published by a local compose project on another port, e.g.
- * 5433 because a PostgreSQL installed on Windows already holds 5432.
+ * 5433 because a PostgreSQL installed on Windows already holds 5432. Only when
+ * there is no doubt: the connection is saved with what is found here, and two
+ * projects often call their database the same (`app`).
  */
 export async function findInCompose(c: DbConnection): Promise<Found | undefined> {
-  for (const p of localComposeProjects()) {
-    const match = (await fromCompose(p.dir, p.projects[0])).find(
-      f => f.type === c.type && f.port !== c.port && (c.database ? f.database === c.database : f.user === c.user)
-    )
-    if (match) return match
+  // The folders of a group too: its compose file is often in one of them (`db/`)
+  const places = (await Promise.all(loadProjects().map(async p => [{ dir: p.path, label: p.name }, ...(await configDirs(p))]))).flat()
+  const dirs = new Map<string, string>()
+  for (const { dir: path, label } of places) {
+    const dir = composeDirFor(path)
+    if (dir && !dirs.has(dir)) dirs.set(dir, label)
   }
-  return undefined
+  const running = await publishedPorts()
+  const found = (await Promise.all([...dirs].map(([dir, label]) => fromCompose(dir, label, running)))).flat()
+  const same = found.filter(f => f.type === c.type && (c.database ? f.database === c.database : f.user === c.user))
+  // Already on this port (another problem: a wrong password…), or several candidates: not ours to guess
+  return same.length === 1 && same[0].port !== c.port ? same[0] : undefined
 }
 
 /** The database a folder's .env files describe (.env.local overrides .env, like most frameworks) */
@@ -370,6 +383,7 @@ export async function configDirs(p: Pick<Project, 'name' | 'path' | 'framework'>
 export async function detectLocal(): Promise<DetectedDatabase[]> {
   const found: Found[] = []
   const composeDone = new Set<string>()
+  const running = await publishedPorts()
   const places = (await Promise.all(loadProjects().map(configDirs))).flat()
   await Promise.all(
     places.map(async ({ dir: path, label }) => {
@@ -378,7 +392,7 @@ export async function detectLocal(): Promise<DetectedDatabase[]> {
       if (dir) {
         if (composeDone.has(dir)) return
         composeDone.add(dir)
-        const fromDocker = await fromCompose(dir, label)
+        const fromDocker = await fromCompose(dir, label, running)
         if (fromDocker.length) {
           found.push(...fromDocker)
           return
