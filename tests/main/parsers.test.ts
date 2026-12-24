@@ -54,6 +54,14 @@ describe('remote database detection', () => {
     expect(found[1].password).toBe('z')
   })
 
+  it('reads a database whose image is built by the project, not the API that uses it', () => {
+    const own = [
+      'C|/shop-db-1|shop/db:local|["POSTGRES_USER=postgres","POSTGRES_PASSWORD=z","POSTGRES_DB=shop"]|{"5432/tcp":[{"HostIp":"127.0.0.1","HostPort":"5433"}]}|172.18.0.3 ',
+      'C|/shop-api-1|shop/api:local|["POSTGRES_PASSWORD=z"]|{"3000/tcp":null}|172.18.0.4 '
+    ].join('\n')
+    expect(parseRemoteOutput(own, 'vps', 'ssh1').map(f => [f.origin, f.type, f.port, f.database])).toEqual([['shop-db-1', 'postgres', 5433, 'shop']])
+  })
+
   it('picks the matching database for a saved connection', () => {
     const found = parseRemoteOutput(output, 'vps', 'ssh1')
     const conn = (c: Partial<DbConnection>) => ({ id: 'x', name: 'x', color: '', type: 'mysql', ...c }) as DbConnection

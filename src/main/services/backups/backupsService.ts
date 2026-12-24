@@ -2,6 +2,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync } 
 import { join } from 'path'
 import { app, Notification } from 'electron'
 import type { BackupCandidates, BackupPlan, BackupRun, BackupState, DbEngine } from '@shared/types'
+import { dbEngineOf } from '@shared/lib/dbEngine'
 import { writeJsonFile } from '../../lib/jsonFile'
 import { log } from '../../lib/log'
 import { runOn, sessionFor } from '../monitor/vpsWatch'
@@ -39,7 +40,15 @@ const writeStore = (s: Store) => writeJsonFile(storePath(), s)
 /** Saved plans (local read: no SSH) */
 export const listPlans = (): BackupPlan[] => readStore().plans
 
-const engineOf = (image: string): DbEngine | null => (/postgres|postgis|timescale/i.test(image) ? 'postgres' : /mariadb|mysql/i.test(image) ? 'mariadb' : null)
+/** A container's engine, from its image, else its ports ("5432/tcp 80/tcp") and its variables' names */
+const engineOf = (image: string, ports: string, envNames: string): DbEngine | null => {
+  const engine = dbEngineOf(
+    image,
+    ports.split(' ').map(p => parseInt(p, 10)),
+    envNames.split(' ')
+  )
+  return engine === 'mysql' ? 'mariadb' : engine
+}
 
 // ─── What can be backed up ────────────────────────────────────────────────────
 
@@ -47,7 +56,7 @@ const engineOf = (image: string): DbEngine | null => (/postgres|postgis|timescal
 const SYSTEM = /^\/(proc|sys|dev|run|var\/run|lib\/modules|etc|usr|boot|tmp)(\/|$)/
 
 /**
- * `docker inspect` lines "/name|image|type:source;…" plus the folders that
+ * `docker inspect` lines "/name|image|type:source;…|ports|variable names" plus the folders that
  * exist as directories (a mounted file cannot be archived alone) → what can
  * be backed up.
  */
@@ -55,10 +64,10 @@ export function parseCandidates(inspect: string, dirs: Set<string>): BackupCandi
   const databases: BackupCandidates['databases'] = []
   const volumes = new Map<string, { kind: 'volume' | 'folder'; usedBy: string[]; databaseData: boolean }>()
   for (const line of inspect.split('\n')) {
-    const [rawName = '', image = '', mounts = ''] = line.trim().split('|')
+    const [rawName = '', image = '', mounts = '', ports = '', envNames = ''] = line.trim().split('|')
     const container = rawName.replace(/^\//, '')
     if (!container) continue
-    const engine = engineOf(image)
+    const engine = engineOf(image, ports, envNames)
     if (engine) databases.push({ container, engine, image })
     for (const m of mounts.split(';')) {
       const i = m.indexOf(':')
@@ -81,7 +90,8 @@ export function parseCandidates(inspect: string, dirs: Set<string>): BackupCandi
 }
 
 export const CANDIDATES_SCRIPT = [
-  'docker inspect --format \'{{.Name}}|{{.Config.Image}}|{{range .Mounts}}{{.Type}}:{{if eq .Type "volume"}}{{.Name}}{{else}}{{.Source}}{{end}};{{end}}\' $(docker ps -q) 2>/dev/null',
+  // The variables' names only: their values (passwords) stay on the server
+  'docker inspect --format \'{{.Name}}|{{.Config.Image}}|{{range .Mounts}}{{.Type}}:{{if eq .Type "volume"}}{{.Name}}{{else}}{{.Source}}{{end}};{{end}}|{{range $p, $_ := .Config.ExposedPorts}}{{$p}} {{end}}|{{range .Config.Env}}{{index (split . "=") 0}} {{end}}\' $(docker ps -q) 2>/dev/null',
   `echo '${SEP}'`,
   // Which bind sources are folders
   'docker inspect --format \'{{range .Mounts}}{{if eq .Type "bind"}}{{.Source}}{{"\\n"}}{{end}}{{end}}\' $(docker ps -q) 2>/dev/null | sort -u | while read -r p; do [ -d "$p" ] && echo "$p"; done; true'

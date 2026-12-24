@@ -4,6 +4,24 @@ Toutes les versions de DevForge. Format : [Keep a Changelog](https://keepachange
 
 ## [Non publié]
 
+## [0.6.1](https://github.com/victhille/devforge/compare/v0.6.0...v0.6.1) — 2026-12-24
+
+> Les bases Docker de tes projets se trouvent toutes seules, et une faille des serveurs MCP est corrigée.
+
+### Améliorations
+
+- **Application** : Electron et les bibliothèques sont à jour
+
+### Corrections
+
+- **Base de données** : **Détecter des bases** trouve la base Docker d'un projet même quand il construit lui-même son image, et prend le port du conteneur qui tourne. Une connexion enregistrée sur le mauvais port est corrigée toute seule
+- **Base de données** : avec un mot de passe faux, une connexion ne glisse plus vers la base d'un autre projet qui porte le même nom
+- **Sauvegardes** : sur un serveur, une base dont l'image est construite par le projet est proposée à la sauvegarde
+
+### Sécurité
+
+- **Serveurs MCP** : une faille critique est corrigée dans le composant (`cross-spawn`) qui lance les serveurs MCP de ce PC
+
 ## [0.6.0](https://github.com/victhille/devforge/compare/v0.5.0...v0.6.0) — 2026-11-20
 
 > Se connecter à GitHub sans jeton, et un Expo qui démarre et s'ouvre sur le téléphone.
