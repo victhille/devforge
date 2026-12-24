@@ -4,6 +4,24 @@ Every DevForge version. Format: [Keep a Changelog](https://keepachangelog.com/en
 
 ## [Unreleased]
 
+## [0.6.1](https://github.com/victhille/devforge/compare/v0.6.0...v0.6.1) — 2026-12-24
+
+> Your projects' Docker databases are found on their own, and a flaw in MCP servers is fixed.
+
+### Improvements
+
+- **App**: Electron and the libraries are up to date
+
+### Fixes
+
+- **Database**: **Find databases** finds a project's Docker database even when the project builds the image itself, and takes the running container's port. A connection saved on the wrong port is fixed on its own
+- **Database**: with a wrong password, a connection no longer slides to another project's database with the same name
+- **Backups**: on a server, a database whose image is built by the project is offered for backup
+
+### Security
+
+- **MCP servers**: a critical flaw is fixed in the component (`cross-spawn`) that starts this PC's MCP servers
+
 ## [0.6.0](https://github.com/victhille/devforge/compare/v0.5.0...v0.6.0) — 2026-11-20
 
 > Sign in to GitHub without a token, and an Expo that starts and opens on the phone.
