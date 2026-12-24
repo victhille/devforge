@@ -15,7 +15,7 @@ An idea, a need? Suggest it in the [discussions](https://github.com/victhille/de
 ## Towards 1.0
 
 1. A **1.0.0-beta.1 pre-release**, on the **Beta** channel (**Settings › Updates**).
-2. Tests on a fresh Windows: install, update from 0.6.0, uninstall.
+2. Tests on a fresh Windows: install, update from 0.6.1, uninstall.
 3. If all goes well, **1.0.0**, once the beta has run for a week with no blocking bug, with an up-to-date video and screenshots.
 4. Then an attempt to **sign the installer**, so that Windows SmartScreen no longer distrusts it.
 
