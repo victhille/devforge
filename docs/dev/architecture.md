@@ -110,7 +110,7 @@ Les valeurs viennent du thème (`src/renderer/src/styles/index.css`) :
 
 ## Mémoire au repos
 
-- Les bibliothèques lourdes se chargent au premier usage, jamais en haut d'un service : `pg`, `mysql2` et `ssh2` par `src/main/lib/lazyLibs.ts`, le SDK Anthropic par `loadSdk()` (`import()`, que les tests savent remplacer), `node-pty` dans le terminal et Expo. Exceptions, légères : `sql.js` (son wasm attend une base SQLite) et le client MCP, empaqueté dans `out/main`.
+- Les bibliothèques lourdes se chargent au premier usage, jamais en haut d'un service : `pg`, `mysql2` et `ssh2` par `src/main/lib/lazyLibs.ts`, le SDK Anthropic par `loadSdk()` (`import()`, que les tests savent remplacer ; il est en `devDependencies` et empaqueté en un fichier dans `out/main/chunks`, car ses 350 petits fichiers figeaient l'appli à la première question), `node-pty` dans le terminal et Expo. Exceptions, légères : `sql.js` (son wasm attend une base SQLite) et le client MCP, empaqueté dans `out/main`.
 - La fenêtre du lanceur global (une page entière, environ 40 Mo) est créée à la première ouverture, gardée cachée, puis libérée après 10 minutes sans usage (`src/main/launcher.ts`).
 - Repère, profil vide au repos sous Windows (`app.getAppMetrics()`, `privateBytes`) : 296 Mo, dont 130 pour la carte graphique. Un Electron vide en prend 135.
 
