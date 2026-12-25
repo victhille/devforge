@@ -28,9 +28,9 @@ const RENDERER = [
   'tailwind-merge',
   'uqr'
 ]
-// Bundled into the main process by Vite (devDependencies too): the MCP client. Its server side
-// (express, hono…) is never imported, so it is not shipped
-const MAIN = ['@modelcontextprotocol/sdk']
+// Bundled into the main process by Vite (devDependencies too): the Anthropic SDK and the MCP client.
+// The server side of the latter (express, hono…) is never imported, so it is not shipped
+const MAIN = ['@anthropic-ai/sdk', '@modelcontextprotocol/sdk']
 const MAIN_NOT_BUNDLED = new Set(['express', 'hono', '@hono/node-server', 'cors', 'raw-body', 'express-rate-limit', 'content-type', 'jose'])
 // Left out of the installer by package.json › build.files
 const NOT_SHIPPED = ['onnxruntime-web', '@img/sharp-wasm32']

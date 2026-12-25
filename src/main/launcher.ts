@@ -6,24 +6,27 @@ import { present, testOffscreen } from './lib/present'
 
 /**
  * The global launcher: a floating search box over any application, opened by
- * a system shortcut (Ctrl+Alt+Space by default). Its window is created once
- * and kept hidden, so showing it is instant. What it opens or runs in
- * DevForge goes to the main window.
+ * a system shortcut (Ctrl+Alt+Space by default). Its window is a whole page of
+ * its own (about 40 MB): made at the first opening, kept hidden so the next
+ * ones are instant, and let go after a while unused. What it opens or runs
+ * in DevForge goes to the main window.
  */
 
 export const DEFAULT_LAUNCHER_SHORTCUT = 'CommandOrControl+Alt+Space'
 const SIZE = { width: 680, height: 460 }
+const KEEP_MS = 10 * 60_000
 
 let win: BrowserWindow | null = null
 let mainWin: BrowserWindow | null = null
 let shortcut: string | null = null
 /** The shortcut was asked for but another application owns it */
 let shortcutTaken = false
+/** Lets the window go once unused for KEEP_MS */
+let idle: NodeJS.Timeout | undefined
 
 const launcherWindow = () => (win && !win.isDestroyed() ? win : null)
 
-function create(): void {
-  if (launcherWindow()) return
+function create(): BrowserWindow {
   const w = new BrowserWindow({
     ...SIZE,
     frame: false,
@@ -58,6 +61,7 @@ function create(): void {
   const devUrl = !app.isPackaged && process.env['ELECTRON_RENDERER_URL']
   if (devUrl) w.loadURL(`${devUrl}/launcher.html`)
   else w.loadFile(join(__dirname, '../renderer/launcher.html'))
+  return w
 }
 
 /** Centered on the display under the mouse, a third from the top */
@@ -67,38 +71,52 @@ function place(w: BrowserWindow): void {
 }
 
 export function showLauncher(): void {
+  clearTimeout(idle)
   const w = launcherWindow()
-  if (!w) return
-  place(w)
-  w.webContents.send('launcher:shown')
-  present(w)
+  if (w) {
+    place(w)
+    w.webContents.send('launcher:shown')
+    present(w)
+    return
+  }
+  // The first time (or after a long while): shown at once, still transparent, and drawn as it loads.
+  // Later, Windows would no longer let it take the keyboard: it only does right after the shortcut
+  const made = create()
+  place(made)
+  present(made)
 }
 
 export function hide(): void {
   const w = launcherWindow()
-  if (w?.isVisible()) w.hide()
+  if (!w?.isVisible()) return
+  w.hide()
+  clearTimeout(idle)
+  idle = setTimeout(letGo, KEEP_MS)
+}
+
+function letGo(): void {
+  clearTimeout(idle)
+  launcherWindow()?.destroy()
+  win = null
 }
 
 function toggle(): void {
   if (launcherWindow()?.isVisible()) hide()
   else showLauncher()
 }
+// The tests cannot press a system shortcut
+if (testOffscreen) app.on('devforge-test:launcher' as 'activate', toggle)
 
 function unregister(): void {
   if (shortcut) globalShortcut.unregister(shortcut)
   shortcut = null
 }
 
-/** Applies the settings: window kept ready and shortcut taken, or both gone */
+/** Applies the settings: shortcut taken, or nothing left of the launcher */
 export function applyLauncher(settings: Pick<AppSettings, 'launcherEnabled' | 'launcherShortcut'>): void {
   unregister()
   shortcutTaken = false
-  if (!settings.launcherEnabled) {
-    launcherWindow()?.destroy()
-    win = null
-    return
-  }
-  create()
+  if (!settings.launcherEnabled) return letGo()
   const accel = settings.launcherShortcut || DEFAULT_LAUNCHER_SHORTCUT
   try {
     if (globalShortcut.register(accel, toggle)) shortcut = accel
@@ -131,6 +149,5 @@ export function initLauncher(main: BrowserWindow, settings: AppSettings): void {
 
 export function disposeLauncher(): void {
   unregister()
-  launcherWindow()?.destroy()
-  win = null
+  letGo()
 }

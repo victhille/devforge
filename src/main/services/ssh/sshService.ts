@@ -1,4 +1,5 @@
-import { Client, type ConnectConfig } from 'ssh2'
+import type { Client, ConnectConfig } from 'ssh2'
+import { loadSsh } from '../../lib/lazyLibs'
 import { randomUUID } from 'crypto'
 import { buildSshConfig } from './sshClient'
 import type { SftpEntry, SSHConnection, SSHSessionStatus } from '@shared/types'
@@ -42,7 +43,7 @@ export class SSHService {
       return sessionId
     }
 
-    const client = new Client()
+    const client = new (loadSsh().Client)()
 
     this.sessions.set(sessionId, { sessionId, connectionId: conn.id, client, stream: null })
 
@@ -129,7 +130,7 @@ export class SSHService {
         return
       }
 
-      const client = new Client()
+      const client = new (loadSsh().Client)()
       this.sessions.set(sessionId, { sessionId, connectionId: conn.id, client, stream: null })
 
       client.on('ready', () => {
