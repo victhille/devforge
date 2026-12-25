@@ -1,54 +1,58 @@
 import { execFile, spawn } from 'child_process'
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'fs'
-import { join } from 'path'
+import { basename, dirname, join, resolve } from 'path'
 import { app } from 'electron'
 import { log } from '../../lib/log'
+import { SCENE, sceneMotionScript, sceneStyle, sceneSvg } from './forgeScene'
 
 /**
  * While the installer replaces DevForge's files, DevForge itself cannot run. The update installs
  * silently, and this small window (Windows' own mshta, outside DevForge's folder) says what is going
- * on, in DevForge's colors, until the new version starts (it closes the window) or 2 minutes pass.
- * The page is fixed text: its only script places the window and closes it.
+ * on, in DevForge's colors, until the new version starts or 2 minutes pass. The new version drops a
+ * picture next to the page: the window sees it and closes itself, whatever the state of the PC.
+ * The page is fixed text: its only script draws the scene, places the window and closes it.
  */
 
 const SECONDS = 120
 const VERSION_RE = /^[0-9A-Za-z.+-]{1,40}$/
+/** Its presence says « DevForge is back ». A picture, not a script: the page runs nothing it finds */
+const DONE = 'done.gif'
+const PIXEL = Buffer.from('R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7', 'base64')
 
 const stateFile = () => join(app.getPath('userData'), 'update-window.json')
 
-/** The window's page (HTA): fixed words, the version checked, no data from elsewhere (tested) */
+/**
+ * The window's page (HTA): fixed words, the version checked, no data from elsewhere (tested).
+ * IE=9, not more: from IE 10 on, mshta ignores <hta:application> and gives the window a white title bar.
+ */
 export function installPage(version: string, fr: boolean): string {
   const v = VERSION_RE.test(version) ? version : ''
-  const [title, line, hint] = fr
-    ? ['Mise à jour de DevForge', `Installation de la version ${v}…`, 'DevForge revient tout seul dans quelques secondes.']
-    : ['Updating DevForge', `Installing version ${v}…`, 'DevForge comes back by itself in a few seconds.']
+  const line = fr ? 'Installation de la mise à jour…' : 'Installing the update…'
   return `<!doctype html>
 <html lang="${fr ? 'fr' : 'en'}"><head>
-<hta:application id="devforge" applicationname="DevForge" border="none" caption="no" innerborder="no" scroll="no" selection="no" contextmenu="no" showintaskbar="yes" singleinstance="yes" maximizebutton="no" minimizebutton="no" sysmenu="no">
+<meta http-equiv="X-UA-Compatible" content="IE=9">
 <meta charset="utf-8">
-<meta http-equiv="X-UA-Compatible" content="IE=10">
+<hta:application id="devforge" applicationname="DevForge" border="none" caption="no" innerborder="no" scroll="no" selection="no" contextmenu="no" showintaskbar="yes" singleinstance="yes" maximizebutton="no" minimizebutton="no" sysmenu="no" />
 <title>DevForge</title>
 <style>
-html,body{margin:0;height:100%;overflow:hidden;background:#121110;color:#F2EEE9;font-family:'Segoe UI',sans-serif;cursor:default}
-.box{position:absolute;top:0;left:0;right:0;bottom:0;border:1px solid #2E2A26;text-align:center;padding-top:72px}
-.logo{width:84px;height:84px;margin:0 auto;border-radius:22px;background:#FF7A33;line-height:96px;animation:bob 1.6s ease-in-out infinite}
-h1{margin:20px 0 6px;font-size:22px;font-weight:600}
-p{margin:0 24px;font-size:13px;color:#B5ADA4}
-.bar{width:160px;height:4px;margin:18px auto;border-radius:99px;background:#2A2622;overflow:hidden}
-.bar i{display:block;width:40%;height:100%;border-radius:99px;background:#FF7A33;animation:run 1.1s ease-in-out infinite}
-small{display:block;margin-top:14px;font:11px Consolas,monospace;color:#9E968D}
-@keyframes bob{50%{transform:translateY(-6px)}}
-@keyframes run{from{transform:translateX(-100%)}to{transform:translateX(250%)}}
+${sceneStyle}
 </style>
 <script>
-var W = 320, H = 400;
+var W = ${SCENE.width}, H = ${SCENE.height};
 window.resizeTo(W, H);
 window.moveTo((screen.availWidth - W) / 2, (screen.availHeight - H) / 2);
+${sceneMotionScript}
+function back() {
+  var i = new Image();
+  i.onload = function () { window.close(); };
+  i.src = '${DONE}?' + new Date().getTime();
+}
+window.onload = function () { setInterval(frame, 16); setInterval(back, 250); };
 setTimeout(function () { window.close(); }, ${SECONDS * 1000});
 </script>
 </head><body><div class="box">
-<div class="logo"><svg width="48" height="48" viewBox="0 0 24 24"><path d="M3 7h17l-4 4H6zM9 11h6v4H9zM6 15h12v3H6z" fill="#1A0A02"/></svg></div>
-<h1>${title}</h1><p>${line}</p><div class="bar"><i></i></div><p>${hint}</p><small>DevForge ${v}</small>
+${sceneSvg}
+<p>${line}</p><small>DevForge ${v}</small>
 </div></body></html>`
 }
 
@@ -74,30 +78,65 @@ export function showInstallWindow(version: string, fr: boolean): void {
   }
 }
 
+/** The window's own folder, as made by showInstallWindow: right in the temporary folder, nowhere else */
+function ownDir(dir: unknown): string | null {
+  if (typeof dir !== 'string' || !/^devforge-update-[^\\/]+$/.test(basename(dir))) return null
+  if (dirname(resolve(dir)).toLowerCase() !== resolve(app.getPath('temp')).toLowerCase()) return null
+  return existsSync(dir) ? dir : null
+}
+
 /** At startup: the new version is here, the window goes (and its files), without making the start wait */
 export function closeInstallWindow(): void {
   if (process.platform !== 'win32' || !existsSync(stateFile())) return
   let state: { pid?: unknown; dir?: unknown } = {}
   try {
-    state = JSON.parse(readFileSync(stateFile(), 'utf-8'))
+    state = JSON.parse(readFileSync(stateFile(), 'utf-8')) ?? {}
   } catch {
     /* unreadable: only the file goes */
   }
-  rmSync(stateFile(), { force: true })
+  try {
+    rmSync(stateFile(), { force: true })
+  } catch {
+    /* held by an antivirus: DevForge starts all the same */
+  }
   const pid = Number(state.pid)
-  const dir = typeof state.dir === 'string' && /[\\/]devforge-update-[^\\/]+$/.test(state.dir) ? state.dir : null
-  // Removed a little later: mshta may still hold the page for a moment
-  const clean = () => dir && setTimeout(() => rmSync(dir, { recursive: true, force: true }), 3000)
-  if (!Number.isInteger(pid) || pid <= 0) return void clean()
-  // Still mshta's? (a pid is reused once its program ends)
-  execFile(
-    system32('tasklist.exe'),
-    ['/FI', `PID eq ${pid}`, '/FI', 'IMAGENAME eq mshta.exe', '/FO', 'CSV', '/NH'],
-    { windowsHide: true, timeout: 5000 },
-    (err, out) => {
-      if (!err && String(out).toLowerCase().includes('"mshta.exe"'))
-        execFile(system32('taskkill.exe'), ['/PID', String(pid), '/F'], { windowsHide: true }, () => clean())
-      else clean()
+  const dir = ownDir(state.dir)
+  if (dir) {
+    try {
+      writeFileSync(join(dir, DONE), PIXEL, { flag: 'wx' })
+    } catch {
+      /* closed by its pid below */
     }
-  )
+  }
+  // Removed a little later: mshta may still hold the page for a moment
+  const clean = () =>
+    dir &&
+    setTimeout(() => {
+      try {
+        rmSync(dir, { recursive: true, force: true })
+      } catch {
+        /* still held: a few kilobytes left in the temporary folder */
+      }
+    }, 3000)
+  if (!Number.isInteger(pid) || pid <= 0) return void clean()
+  // A window of 0.6.1 or older does not look for the picture. Still mshta's pid? (it is reused once its
+  // program ends). Windows can be slow just after an install (antivirus): time is given, and tried again
+  const end = (left: number) =>
+    execFile(
+      system32('tasklist.exe'),
+      ['/FI', `PID eq ${pid}`, '/FI', 'IMAGENAME eq mshta.exe', '/FO', 'CSV', '/NH'],
+      { windowsHide: true, timeout: 20_000 },
+      (err, out) => {
+        if (err && left > 1) return void setTimeout(() => end(left - 1), 1000)
+        if (!err && String(out).toLowerCase().includes('"mshta.exe"')) {
+          try {
+            process.kill(pid)
+          } catch {
+            /* closed meanwhile */
+          }
+        }
+        clean()
+      }
+    )
+  end(3)
 }
