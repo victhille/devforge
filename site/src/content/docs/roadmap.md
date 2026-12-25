@@ -15,7 +15,7 @@ Une idée, un besoin ? Propose-le dans les [discussions](https://github.com/vict
 ## Vers la 1.0
 
 1. Une **préversion 1.0.0-beta.1**, sur le canal **Bêta** (**Paramètres › Mises à jour**).
-2. Des essais sur un Windows neuf : installation, mise à jour depuis la 0.6.2, désinstallation.
+2. Des essais sur un Windows neuf : installation, mise à jour depuis la 0.6.3, désinstallation.
 3. Si tout se passe bien, la **1.0.0**, une fois que la bêta a tourné une semaine sans bug bloquant, avec une vidéo et des captures à jour.
 4. Ensuite, un essai pour **signer l'installeur**, pour que Windows SmartScreen ne s'en méfie plus.
 

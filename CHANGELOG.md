@@ -4,6 +4,21 @@ Toutes les versions de DevForge. Format : [Keep a Changelog](https://keepachange
 
 ## [Non publié]
 
+## [0.6.3](https://github.com/victhille/devforge/compare/v0.6.2...v0.6.3) — 2026-12-25
+
+> DevForge est plus léger au repos, et Forgy ne fige plus l'application à la première question.
+
+### Améliorations
+
+- **Mémoire** : DevForge prend environ 80 Mo de moins au repos. Les bases de données, SSH et Forgy ne se chargent qu'au moment où tu t'en sers
+- **Lanceur global** : sa fenêtre est créée à la première ouverture, puis libérée après 10 minutes sans usage. Cette première ouverture prend un quart de seconde, les suivantes restent instantanées
+- **Mises à jour** : la nouvelle fenêtre, avec le marteau sur l'enclume, se montre pour la première fois en passant de la 0.6.2 à cette version
+
+### Corrections
+
+- **Forgy** : l'application ne se fige plus à la première question, et la question s'affiche tout de suite
+- **Forgy** : s'il ne parvient pas à se charger, une erreur s'affiche dans la conversation
+
 ## [0.6.2](https://github.com/victhille/devforge/compare/v0.6.1...v0.6.2) — 2026-12-25
 
 > La fenêtre de mise à jour fait peau neuve : sobre, sans barre blanche, et elle se ferme seule.

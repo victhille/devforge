@@ -4,6 +4,21 @@ Every DevForge version. Format: [Keep a Changelog](https://keepachangelog.com/en
 
 ## [Unreleased]
 
+## [0.6.3](https://github.com/victhille/devforge/compare/v0.6.2...v0.6.3) — 2026-12-25
+
+> DevForge is lighter at rest, and Forgy no longer freezes the app at the first question.
+
+### Improvements
+
+- **Memory**: DevForge takes about 80 MB less at rest. The databases, SSH and Forgy load only when you use them
+- **Global launcher**: its window is created at the first opening, then released after 10 minutes without use. This first opening takes a quarter of a second, the next ones are still instant
+- **Updates**: the new window, with the hammer on the anvil, shows for the first time when going from 0.6.2 to this version
+
+### Fixes
+
+- **Forgy**: the app no longer freezes at the first question, and the question shows at once
+- **Forgy**: if it fails to load, an error shows in the conversation
+
 ## [0.6.2](https://github.com/victhille/devforge/compare/v0.6.1...v0.6.2) — 2026-12-25
 
 > The update window gets a new look: plain, with no white bar, and it closes by itself.
