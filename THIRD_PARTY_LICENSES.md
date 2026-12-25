@@ -1,6 +1,6 @@
 # Licences tierces
 
-DevForge 0.6.1 est distribué sous [GPL-3.0-only](LICENSE). Il inclut les 136 paquets open source ci-dessous, chacun sous sa propre licence. Le texte complet de chaque licence est livré avec l'application, dans `THIRD_PARTY_NOTICES.txt` (Paramètres › À propos › Licences tierces).
+DevForge 0.6.2 est distribué sous [GPL-3.0-only](LICENSE). Il inclut les 136 paquets open source ci-dessous, chacun sous sa propre licence. Le texte complet de chaque licence est livré avec l'application, dans `THIRD_PARTY_NOTICES.txt` (Paramètres › À propos › Licences tierces).
 
 Généré par `npm run licenses` à partir de `package-lock.json` (installeur Windows x64) : ne pas modifier à la main.
 
@@ -13,7 +13,7 @@ Points d'attention :
 
 | Paquet | Version | Licence |
 |---|---|---|
-| @anthropic-ai/sdk | 1.21.0 | Apache-2.0 |
+| @anthropic-ai/sdk | 1.24.0 | Apache-2.0 |
 | @babel/runtime | 7.29.10 | MIT |
 | @emnapi/runtime | 1.11.3 | MIT |
 | @fontsource-variable/bricolage-grotesque | 5.3.2 | OFL-1.1 |
@@ -24,7 +24,7 @@ Points d'attention :
 | @huggingface/transformers | 4.3.2 | Apache-2.0 |
 | @img/colour | 1.1.0 | MIT |
 | @img/sharp-win32-x64 | 0.35.5 | Apache-2.0 AND LGPL-3.0-or-later |
-| @modelcontextprotocol/sdk | 1.32.2 | MIT |
+| @modelcontextprotocol/sdk | 1.32.3 | MIT |
 | @opentelemetry/api | 1.10.0 | Apache-2.0 |
 | @protobufjs/aspromise | 1.1.2 | BSD-3-Clause |
 | @protobufjs/base64 | 1.1.2 | BSD-3-Clause |
@@ -89,7 +89,7 @@ Points d'attention :
 | long | 5.3.2 | Apache-2.0 |
 | loose-envify | 1.4.0 | MIT |
 | lru.min | 1.1.5 | MIT |
-| lucide-react | 1.93.0 | ISC |
+| lucide-react | 1.94.0 | ISC |
 | matcher | 4.0.0 | MIT |
 | ms | 2.1.3 | MIT |
 | mysql2 | 3.27.0 | MIT |
@@ -118,8 +118,8 @@ Points d'attention :
 | protobufjs | 7.6.6 | BSD-3-Clause |
 | react | 18.3.1 | MIT |
 | react-dom | 18.3.1 | MIT |
-| react-router | 7.18.7 | MIT |
-| react-router-dom | 7.18.7 | MIT |
+| react-router | 7.18.8 | MIT |
+| react-router-dom | 7.18.8 | MIT |
 | require-from-string | 2.0.2 | MIT |
 | safer-buffer | 2.1.2 | MIT |
 | sax | 1.6.1 | BlueOak-1.0.0 |

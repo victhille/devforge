@@ -4,6 +4,20 @@ Every DevForge version. Format: [Keep a Changelog](https://keepachangelog.com/en
 
 ## [Unreleased]
 
+## [0.6.2](https://github.com/victhille/devforge/compare/v0.6.1...v0.6.2) — 2026-12-25
+
+> The update window gets a new look: plain, with no white bar, and it closes by itself.
+
+### Improvements
+
+- **Updates**: the window shown while installing is plainer. A hammer strikes the logo's anvil, with one line of text and the version. It shows from the update that follows 0.6.2: the installed version is the one that opens this window
+- **App**: Electron and the libraries are up to date
+
+### Fixes
+
+- **Updates**: the window no longer has a white title bar, and it closes by itself as soon as DevForge is back
+- **Startup**: a file of this window held by an antivirus no longer keeps DevForge from opening
+
 ## [0.6.1](https://github.com/victhille/devforge/compare/v0.6.0...v0.6.1) — 2026-12-24
 
 > Your projects' Docker databases are found on their own, and a flaw in MCP servers is fixed.
