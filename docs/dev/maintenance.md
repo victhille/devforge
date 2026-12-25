@@ -18,11 +18,17 @@ Deux règles, selon ce que fait le paquet :
 ```json
 "overrides": {
   "minimatch@^9": "^11.0.1",
-  "minimatch@^10": "^11.0.1"
+  "minimatch@^10": "^11.0.1",
+  "semver@~7.7.3": "^7.8.6",
+  "tar@^7": "^8.0.2"
 }
 ```
 
 L'avis [GHSA-g3hv-75wg-m249](https://github.com/advisories/GHSA-g3hv-75wg-m249) (déni de service par amplification des motifs) touche minimatch de 7.0.0 à 11.0.0, sans correctif en 9.x ni en 10.x : les dépendances qui demandent ces deux branches reçoivent la 11. Les copies 3.x et 5.x d'electron-builder ne sont pas concernées par cet avis et sont au-dessus des correctifs des avis précédents (3.1.4, 5.1.8). À retirer quand plus aucune dépendance ne demande minimatch 9 ou 10 (`npm ls minimatch`).
+
+`semver` : `electron-updater` et `app-builder-lib` demandent `~7.7.3`, touché par [GHSA-rfgr-cjwv-66j6](https://github.com/advisories/GHSA-rfgr-cjwv-66j6), corrigé en 7.8.6. `electron-updater` ne lit pas de plages de versions, seule partie fautive ; la 7.8.6 compare les versions comme la 7.7.4. À retirer quand les deux demandent 7.8.6 ou plus.
+
+Le site a les siens, dans `site/package.json` : `svgo` (amené par Astro) reçoit `css-select` 7 et `css-what` 8, donc `domutils` 4, les seules branches corrigées. À retirer quand `svgo` les demande lui-même (`npm ls css-select` dans `site/`). Après une mise à jour d'Astro ou de `svgo`, construire le site.
 
 ## La dictée
 
