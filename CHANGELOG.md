@@ -4,6 +4,20 @@ Toutes les versions de DevForge. Format : [Keep a Changelog](https://keepachange
 
 ## [Non publié]
 
+## [0.6.2](https://github.com/victhille/devforge/compare/v0.6.1...v0.6.2) — 2026-12-25
+
+> La fenêtre de mise à jour fait peau neuve : sobre, sans barre blanche, et elle se ferme seule.
+
+### Améliorations
+
+- **Mises à jour** : la fenêtre montrée pendant l'installation est plus sobre. Un marteau frappe l'enclume du logo, avec une ligne de texte et la version. Elle se verra à partir de la mise à jour qui suivra la 0.6.2 : c'est la version installée qui ouvre cette fenêtre
+- **Application** : Electron et les bibliothèques sont à jour
+
+### Corrections
+
+- **Mises à jour** : la fenêtre n'a plus de barre de titre blanche, et elle se ferme seule dès que DevForge revient
+- **Démarrage** : un fichier de cette fenêtre bloqué par un antivirus n'empêche plus DevForge de s'ouvrir
+
 ## [0.6.1](https://github.com/victhille/devforge/compare/v0.6.0...v0.6.1) — 2026-12-24
 
 > Les bases Docker de tes projets se trouvent toutes seules, et une faille des serveurs MCP est corrigée.
