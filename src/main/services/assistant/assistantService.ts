@@ -209,8 +209,21 @@ export async function providerModels(p: unknown): Promise<string[]> {
   return compatModels(url, key)
 }
 
-/** The SDK, loaded with the first question: a session without Forgy never pays for it */
-const loadSdk = async () => (await import('@anthropic-ai/sdk')).default
+let sdk: Promise<typeof Anthropic> | null = null
+/**
+ * The SDK, loaded with the first question: a session without Forgy never pays for it. Loading holds the
+ * process for a second or more, so what is under way goes first: the window has its answer, the question shows.
+ */
+function loadSdk(): Promise<typeof Anthropic> {
+  sdk ??= new Promise(resolve => setImmediate(resolve))
+    .then(() => import('@anthropic-ai/sdk'))
+    .then(m => m.default)
+    .catch(err => {
+      sdk = null
+      throw err
+    })
+  return sdk
+}
 
 async function client(): Promise<Anthropic | null> {
   const scripted = scriptedClient()
@@ -390,7 +403,15 @@ async function runTurn(conv: StoredConversation, signal: AbortSignal): Promise<v
     finish(conv, send, false)
     return
   }
-  const anthropic = provider === 'anthropic' ? await client() : null
+  let anthropic: Anthropic | null = null
+  try {
+    if (provider === 'anthropic') anthropic = await client()
+  } catch (err) {
+    // The SDK itself did not load (a damaged install): said, never a question left without an answer
+    fail('other', err instanceof Error ? err.message : String(err))
+    finish(conv, send, false)
+    return
+  }
   if (provider === 'anthropic' && !anthropic) {
     fail('no-key', 'No API key')
     finish(conv, send, false)
@@ -516,8 +537,9 @@ async function runTurn(conv: StoredConversation, signal: AbortSignal): Promise<v
         lang === 'fr' ? "Trop d'étapes pour cette question : précise-la ou découpe-la." : 'Too many steps for this question: narrow it down or split it.'
       )
   } catch (err) {
-    const Sdk = await loadSdk()
-    if (err instanceof Sdk.APIUserAbortError || signal.aborted) {
+    // Its error classes: only Claude's failures are its own
+    const Sdk = provider === 'anthropic' && !signal.aborted ? await loadSdk().catch(() => null) : null
+    if (signal.aborted || (Sdk && err instanceof Sdk.APIUserAbortError)) {
       stopped = true
       // The unfinished assistant turn is not kept in the API history
       conv.items.push({ kind: 'notice', tone: 'info', text: lang === 'fr' ? 'Réponse arrêtée.' : 'Answer stopped.' })
@@ -529,15 +551,15 @@ async function runTurn(conv: StoredConversation, signal: AbortSignal): Promise<v
       else if (err.code === 'network') fail('network', lang === 'fr' ? `Connexion à ${label} impossible.` : `Could not reach ${label}.`)
       else if (err.code === 'timeout') fail('network', lang === 'fr' ? `${label} n’a pas répondu en 10 minutes.` : `${label} did not answer within 10 minutes.`)
       else fail('other', `${label} : ${err.message}`)
-    } else if (err instanceof Sdk.AuthenticationError) {
+    } else if (Sdk && err instanceof Sdk.AuthenticationError) {
       fail('auth', lang === 'fr' ? 'Clé API refusée.' : 'API key rejected.')
-    } else if (err instanceof Sdk.RateLimitError) {
+    } else if (Sdk && err instanceof Sdk.RateLimitError) {
       fail('rate', lang === 'fr' ? 'Trop de requêtes : réessaie dans un instant.' : 'Rate limited: try again in a moment.')
-    } else if (err instanceof Sdk.APIConnectionError) {
+    } else if (Sdk && err instanceof Sdk.APIConnectionError) {
       fail('network', lang === 'fr' ? 'Connexion à l’API impossible.' : 'Could not reach the API.')
-    } else if (err instanceof Sdk.APIError) {
+    } else if (Sdk && err instanceof Sdk.APIError) {
       fail('other', `API ${err.status ?? ''}: ${err.message}`)
-    } else if (err instanceof Sdk.AnthropicError && !getApiKey() && /authentication/i.test(err.message)) {
+    } else if (Sdk && err instanceof Sdk.AnthropicError && !getApiKey() && /authentication/i.test(err.message)) {
       // No saved key and no ANTHROPIC_API_KEY / `ant` profile either
       fail('no-key', 'No API key')
     } else {

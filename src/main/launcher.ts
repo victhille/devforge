@@ -79,12 +79,11 @@ export function showLauncher(): void {
     present(w)
     return
   }
-  // The first time (or after a long while): shown as soon as it is drawn
+  // The first time (or after a long while): shown at once, still transparent, and drawn as it loads.
+  // Later, Windows would no longer let it take the keyboard: it only does right after the shortcut
   const made = create()
-  made.once('ready-to-show', () => {
-    place(made)
-    present(made)
-  })
+  place(made)
+  present(made)
 }
 
 export function hide(): void {
@@ -102,10 +101,8 @@ function letGo(): void {
 }
 
 function toggle(): void {
-  const w = launcherWindow()
-  if (w?.isVisible()) hide()
-  // Pressed again while it is being made: it is on its way
-  else if (!w?.webContents.isLoading()) showLauncher()
+  if (launcherWindow()?.isVisible()) hide()
+  else showLauncher()
 }
 // The tests cannot press a system shortcut
 if (testOffscreen) app.on('devforge-test:launcher' as 'activate', toggle)

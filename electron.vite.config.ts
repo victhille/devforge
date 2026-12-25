@@ -51,7 +51,9 @@ function csp(): Plugin {
 
 export default defineConfig({
   main: {
-    plugins: [externalizeDepsPlugin()],
+    // The Anthropic SDK is 350 small files: read one by one, they hold the app for seconds at the first
+    // question. Bundled, it is one chunk, still loaded only then
+    plugins: [externalizeDepsPlugin({ exclude: ['@anthropic-ai/sdk'] })],
     define: { __PUBLISH__: JSON.stringify(PUBLISH) },
     resolve: {
       alias: {
@@ -61,6 +63,8 @@ export default defineConfig({
     build: {
       outDir: 'out/main',
       rollupOptions: {
+        // Rollup's live bindings break on node:stream (inherited keys have no descriptor), which the SDK imports whole
+        output: { externalLiveBindings: false },
         input: {
           index: resolve(__dirname, 'src/main/index.ts')
         }
