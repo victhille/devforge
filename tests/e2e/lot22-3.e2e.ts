@@ -37,7 +37,9 @@ async function start(): Promise<Page> {
       )
     }
   })
-  // The launcher window is created hidden at startup, ready to show
+  // No window of its own before the first opening: it costs about 40 MB
+  expect(run.app.windows().some(w => w.url().includes('launcher.html'))).toBe(false)
+  await press()
   let page: Page | undefined
   await expect
     .poll(() => {
@@ -48,7 +50,10 @@ async function start(): Promise<Page> {
   return page!
 }
 
-/** What the shortcut does: show the window, tell the page */
+/** The shortcut itself (a test cannot press a system one) */
+const press = () => run.app.evaluate(({ app }) => void app.emit('devforge-test:launcher'))
+
+/** What the shortcut does once the window exists: show it, tell the page */
 async function open(): Promise<number> {
   return run.app.evaluate(({ BrowserWindow }) => {
     const w = BrowserWindow.getAllWindows().find(x => x.webContents.getURL().includes('launcher.html'))!
@@ -71,8 +76,13 @@ const visible = () =>
 test('shortcut taken, instant opening, search, calculation, a page opened in DevForge', async () => {
   const page = await start()
   expect(await run.app.evaluate(({ globalShortcut }, k) => globalShortcut.isRegistered(k), SHORTCUT)).toBe(true)
-  expect(await open()).toBeLessThan(200)
   const input = page.getByRole('combobox')
+  await expect(input).toBeFocused()
+  await expect.poll(visible).toBe(true)
+  // Pressed again: hidden, but kept, so the next opening is instant
+  await press()
+  await expect.poll(visible).toBe(false)
+  expect(await open()).toBeLessThan(200)
   await expect(input).toBeFocused()
 
   await input.fill('vs bout')

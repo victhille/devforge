@@ -108,6 +108,12 @@ Les valeurs viennent du thème (`src/renderer/src/styles/index.css`) :
 - `services/connections/signIn.ts` : GitHub affiche un code et interroge GitHub jusqu'à la validation (`slow_down` respecté) ; Vercel ouvre le navigateur et échange le code avec son vérificateur. Le jeton reçu passe par `saveToken` / `saveSession`, comme un jeton collé.
 - Vercel : le jeton dure une heure. `vercelService.ts` garde le jeton de renouvellement (`refreshEnc`) et le renouvelle une minute avant la fin, une seule fois pour des appels simultanés (il ne sert qu'une fois).
 
+## Mémoire au repos
+
+- Les bibliothèques lourdes se chargent au premier usage, jamais en haut d'un service : `pg`, `mysql2` et `ssh2` par `src/main/lib/lazyLibs.ts`, le SDK Anthropic par `loadSdk()` (`import()`, que les tests savent remplacer), `node-pty` dans le terminal et Expo.
+- La fenêtre du lanceur global (une page entière, environ 40 Mo) est créée à la première ouverture, gardée cachée, puis libérée après 10 minutes sans usage (`src/main/launcher.ts`).
+- Repère, profil vide au repos sous Windows (`app.getAppMetrics()`, `privateBytes`) : 296 Mo, dont 130 pour la carte graphique. Un Electron vide en prend 135.
+
 ## Secrets
 
 - Mots de passe, jetons et clés sont chiffrés par Windows (`safeStorage`), dans des champs `…Enc`.

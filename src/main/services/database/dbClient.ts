@@ -1,8 +1,6 @@
 import { readFile, writeFile } from 'fs/promises'
 import { createRequire } from 'module'
 import { dirname, join } from 'path'
-import mysql from 'mysql2/promise'
-import pg from 'pg'
 import initSqlJs, { type Database as SqlJsDb, type SqlJsStatic } from 'sql.js'
 import type { DbBrowseOptions, DbBrowseResult, DbConnection, DbDiagram, DbOverview, DbQueryResult, DbTable, DbTableDetails, DbTableRef } from '@shared/types'
 import { detailsFor, diagramFor, overviewFor, type Raw } from './dbMeta'
@@ -12,6 +10,7 @@ import { getDbConnection, saveDbConnection, storedPasswordFor } from './dbStorag
 import { sqliteFunctions, withRegexp } from './sqliteFunctions'
 import { DB_DEFAULT_PORT } from '@shared/lib/dbTarget'
 import { findInCompose, findOnServer } from './dbDetect'
+import { loadMysql, loadPg } from '../../lib/lazyLibs'
 import { openTunnel } from '../ssh/sshClient'
 import { loadSshConnections, sshServerFor, sshServersAt } from '../ssh/sshStorage'
 import { isNetworkPath, sameSshAddress } from '@shared/lib/sshAddress'
@@ -71,7 +70,7 @@ function cell(v: unknown): unknown {
 }
 
 async function mysqlDriver(c: DbConnection): Promise<Driver> {
-  const conn = await mysql.createConnection({
+  const conn = await loadMysql().createConnection({
     host: c.host,
     port: c.port ?? 3306,
     user: c.user,
@@ -141,7 +140,7 @@ async function mysqlDriver(c: DbConnection): Promise<Driver> {
 }
 
 async function postgresDriver(c: DbConnection): Promise<Driver> {
-  const client = new pg.Client({
+  const client = new (loadPg().Client)({
     host: c.host,
     port: c.port ?? 5432,
     user: c.user,

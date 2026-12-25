@@ -1,4 +1,5 @@
-import { Client, type ConnectConfig } from 'ssh2'
+import type { Client, ConnectConfig } from 'ssh2'
+import { loadSsh } from '../../lib/lazyLibs'
 import { readFileSync, existsSync } from 'fs'
 import net from 'net'
 import type { SSHConnection } from '@shared/types'
@@ -36,7 +37,7 @@ export function connectSsh(connectionId: string): Promise<Client> {
   const conn = getSshConnectionWithSecret(connectionId)
   if (!conn) return Promise.reject(new Error('SSH connection not found'))
   return new Promise((resolve, reject) => {
-    const client = new Client()
+    const client = new (loadSsh().Client)()
     let hostError: Error | null = null
     client.once('ready', () => resolve(client))
     client.once('error', err => reject(hostError ?? err))
