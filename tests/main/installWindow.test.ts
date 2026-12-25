@@ -44,7 +44,9 @@ describe('install window', () => {
   })
 
   it('has a script that reads as code: without it, no animation, no place, no closing', () => {
-    const script = installPage('0.4.1', true).match(/<script>([\s\S]*?)<\/script>/)![1]
+    // Our own page, cut at its only script
+    const script = installPage('0.4.1', true).split('<script>')[1].split('</script>')[0]
+    expect(script).toContain('window.close()')
     expect(() => new Function(script)).not.toThrow()
     // IE 9 reads old syntax only
     expect(script).not.toMatch(/=>|\b(let|const)\b|`/)
